@@ -33,6 +33,7 @@ use crate::storage::items::nvt::FileName;
 use futures::StreamExt;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tracing_test::traced_test;
 
@@ -309,8 +310,10 @@ async fn run(
 
     let scheduler = Scheduler::new(storage.clone());
     let schedule = scheduler.execution_plan(&scan.vts).await?;
-    let interpreter: ScanRunner<Arc<InMemoryStorage>> =
-        ScanRunner::new(&storage, &loader, &executor, schedule, &scan, &None)?;
+    let (_dummy_tx, dummy_rx) = mpsc::channel::<Target>(1);
+    let interpreter: ScanRunner<Arc<InMemoryStorage>> = ScanRunner::new(
+        &storage, &loader, &executor, schedule, &scan, &None, dummy_rx,
+    )?;
     let results = interpreter.stream().collect::<Vec<_>>().await;
     Ok(results)
 }
